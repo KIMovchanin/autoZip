@@ -1,4 +1,4 @@
-# autoZip
+# autoZip v2.0.0
 
 [ENG](#english) | [RUS](#russian)
 
@@ -6,82 +6,62 @@
 
 ### Overview
 
-`autoZip` is a small desktop app built with `tkinter` for batch archive extraction on Windows.
+`autoZip` is a fast, lightweight Windows desktop app for batch archive extraction, redesigned in **v2.0.0** with a clean **black & neon-green** interface, native C-speed extraction backends, Drag & Drop, cancellation, and modular architecture.
 
-It lets the user:
-- select one or more archive files manually;
-- select a folder that contains archives;
-- automatically ignore unsupported and non-archive files;
-- choose sequential or parallel extraction;
-- choose the destination folder for extracted content;
-- see task status directly in the UI.
-
-Each archive is extracted into its own subfolder inside the selected destination directory.
+Key features:
+- **Drag & Drop** files or folders directly from Windows Explorer (zero extra dependencies).
+- **Automatic filtering**: selecting a folder keeps only supported archives and ignores regular files (`.txt`, `.jpg`, `.docx`, etc.).
+- **Native-first acceleration**: uses `7-Zip`, `WinRAR (UnRAR)`, or built-in Windows `bsdtar (libarchive)` automatically with Python fallbacks.
+- **Sequential & Parallel modes**: LPT scheduling (largest archives first) in parallel mode, with CPU/disk load warning and confirmation dialog.
+- **Live progress & cancellation**: real-time throughput (MB/s), elapsed time, per-archive backend badge, and instant Cancel button.
+- **Output flexibility**: extract each archive into a collision-safe subfolder or all directly into the destination folder.
+- **Persistent settings**: remembers destination, mode, thread count, subfolder scan option, and window geometry.
+- **Security & encoding**: Zip Slip path-traversal protection and legacy Cyrillic (`CP866`) ZIP filename decoding.
 
 ### Supported Formats
 
-The app currently supports:
 - `zip`
 - `7z`
 - `rar`
 - `tar`
-- `tar.gz`
-- `tar.bz2`
-- `tar.xz`
-- `tgz`
-- `tbz2`
-- `txz`
+- `tar.gz` / `tgz`
+- `tar.bz2` / `tbz2`
+- `tar.xz` / `txz`
+- `tar.zst` / `tzst`
 
-### How It Works
+### RAR & Acceleration Backends
 
-There are two main input modes:
-- file selection mode: the user picks specific archive files;
-- folder selection mode: the app scans the selected folder and keeps only supported archives.
+`autoZip` automatically probes available native tools and displays the active accelerator in the top-right header badge:
+1. `7-Zip` (`7z.exe` / `7zz.exe` in `PATH` or `Program Files`)
+2. `WinRAR` (`UnRAR.exe` for `RAR` archives)
+3. `Windows Native` (`C:\Windows\System32\tar.exe` / `bsdtar` with `libarchive` — built into Windows 11, supports `TAR`, `TAR.ZST`, `ZIP`, `7Z`, and unencrypted `RAR` out of the box!)
+4. Python fallbacks (`zipfile`, `tarfile`, `py7zr`)
 
-If a folder is selected, regular files such as `.txt`, `.jpg`, `.docx`, and other unsupported files are ignored automatically.
-
-The extraction mode can be:
-- sequential: safer and lighter for most computers;
-- parallel: faster for large batches, but it can heavily load CPU and disk.
-
-### RAR Support
-
-`RAR` extraction requires `7-Zip` to be installed on the machine.
-
-The app looks for `7z.exe` in:
-- system `PATH`
-- `C:\Program Files\7-Zip\7z.exe`
-- `C:\Program Files\7-Zip\7zz.exe`
-- `C:\Program Files (x86)\7-Zip\7z.exe`
-- `C:\Program Files (x86)\7-Zip\7zz.exe`
-
-`ZIP` and `7Z` extraction work directly through Python dependencies.
+> **Tip:** For password-protected or advanced RAR5 archives, installing `7-Zip` or `WinRAR` is recommended.
 
 ### Project Structure
 
-- [main.py](D:/JetBrains/PycharmProjects/autoZip/main.py): application entry point
-- [autozip/core.py](D:/JetBrains/PycharmProjects/autoZip/autozip/core.py): archive discovery and extraction logic
-- [autozip/ui.py](D:/JetBrains/PycharmProjects/autoZip/autozip/ui.py): `tkinter` desktop interface
-- [tests/test_core.py](D:/JetBrains/PycharmProjects/autoZip/tests/test_core.py): core tests
-- [requirements.txt](D:/JetBrains/PycharmProjects/autoZip/requirements.txt): Python dependencies
+- [main.py](main.py): application entry point
+- [autozip/models.py](autozip/models.py): dataclasses (`ArchiveEntry`, `ExtractionJob`, `ExtractionResult`, `BackendCapabilities`, `AppSettings`)
+- [autozip/discovery.py](autozip/discovery.py): fast iterative `os.scandir()` archive discovery and job builder
+- [autozip/backends.py](autozip/backends.py): native-first extractors, fallback routing, Zip Slip protection, Cyrillic ZIP decoding
+- [autozip/engine.py](autozip/engine.py): `ExtractionEngine` with LPT parallel scheduling and live subprocess cancellation
+- [autozip/settings.py](autozip/settings.py): atomic JSON user preferences storage (`%APPDATA%\AutoZip\settings.json`)
+- [autozip/core.py](autozip/core.py): backwards-compatible facade
+- [autozip/ui/](autozip/ui/): black & neon-green `tkinter` interface (`theme.py`, `widgets.py`, `win_dnd.py`, `app.py`)
+- [tests/](tests/): unit tests for discovery, backends, engine, settings, and core compatibility
+- [build_exe.ps1](build_exe.ps1): PyInstaller build script
 
 ### Requirements
 
-- Windows
-- Python `3.9+`
-- optional: installed `7-Zip` for `RAR` extraction
+- Windows 10 / 11
+- Python `3.10+` (built & tested on Python `3.14.7`)
+- Optional: `7-Zip` or `WinRAR` for fastest native multithreaded extraction & encrypted RARs
 
 ### Run From Source
 
-Install dependencies:
-
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-Run the app:
-
-```powershell
 .\.venv\Scripts\python.exe main.py
 ```
 
@@ -93,114 +73,73 @@ Run the app:
 
 ### Build EXE
 
-Install `PyInstaller`:
-
 ```powershell
-.\.venv\Scripts\python.exe -m pip install pyinstaller
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\build_exe.ps1
 ```
 
-Build a single Windows executable:
+Output: `dist\autoZip.exe`
 
-```powershell
-.\.venv\Scripts\pyinstaller.exe --onefile --windowed --name autoZip main.py
-```
-
-The built executable will appear in:
-
-```text
-dist\autoZip.exe
-```
-
-### Notes
-
-- Parallel extraction is useful, but it may significantly increase CPU and disk usage.
-- Unsigned `.exe` files may trigger Windows SmartScreen warnings on other computers.
-- A self-signed certificate is free, but it will not be trusted by default on another machine.
+---
 
 ## Russian
 
 ### Обзор
 
-`autoZip` — это небольшое desktop-приложение на `tkinter` для пакетной распаковки архивов в Windows.
+`autoZip` — быстрое и удобное desktop-приложение для пакетной распаковки архивов в Windows. В версии **v2.0.0** переработана архитектура, добавлено нативное ускорение распаковки, Drag & Drop, отмена задач и новый контрастный дизайн **чёрный + неоново-зелёный**.
 
-Программа позволяет:
-- выбрать один или несколько архивов вручную;
-- выбрать папку, в которой лежат архивы;
-- автоматически игнорировать неподходящие и неархивные файлы;
-- выбрать последовательную или параллельную распаковку;
-- указать папку, куда нужно распаковать содержимое;
-- видеть статусы задач прямо в интерфейсе.
+Основные возможности:
+- **Drag & Drop** файлов и папок прямо из проводника Windows (без лишних зависимостей).
+- **Автофильтрация**: при выборе папки берутся только поддерживаемые архивы; обычные файлы (`.txt`, `.jpg`, `.docx` и т.д.) игнорируются.
+- **Нативное ускорение**: автоматический выбор `7-Zip`, `WinRAR (UnRAR)` или встроенного в Windows `bsdtar (libarchive)` с автоматическим fallback на Python.
+- **Поочерёдный и параллельный режимы**: в параллельном режиме сначала запускаются самые крупные архивы (LPT-планировщик), с предупреждением о нагрузке на CPU и диск.
+- **Живой прогресс и отмена**: скорость (МБ/с), время, использованный движок для каждого архива и мгновенная кнопка «Отмена».
+- **Гибкое назначение**: отдельная папка для каждого архива или распаковка всего содержимого в одну папку.
+- **Сохранение настроек**: запоминаются папка назначения, режим, число потоков, поиск в подпапках и размер окна.
+- **Безопасность и кодировки**: защита от Zip Slip (`path traversal`) и корректное декодирование кириллицы (`CP866`) в старых ZIP-архивах.
 
-Каждый архив распаковывается в отдельную подпапку внутри выбранной папки назначения.
+### Поддерживаемые форматы
 
-### Поддерживаемые Форматы
-
-Сейчас поддерживаются:
 - `zip`
 - `7z`
 - `rar`
 - `tar`
-- `tar.gz`
-- `tar.bz2`
-- `tar.xz`
-- `tgz`
-- `tbz2`
-- `txz`
+- `tar.gz` / `tgz`
+- `tar.bz2` / `tbz2`
+- `tar.xz` / `txz`
+- `tar.zst` / `tzst`
 
-### Как Это Работает
+### Поддержка RAR и ускорители
 
-Есть два основных сценария выбора источника:
-- режим выбора файлов: пользователь вручную отмечает нужные архивы;
-- режим выбора папки: программа сканирует выбранную папку и оставляет только поддерживаемые архивы.
+При запуске `autoZip` определяет доступные движки и показывает активный ускоритель в правом верхнем углу:
+1. `7-Zip` (`7z.exe` / `7zz.exe` в `PATH` или `Program Files`)
+2. `WinRAR` (`UnRAR.exe` для `RAR`)
+3. `Windows Native` (`C:\Windows\System32\tar.exe` / `bsdtar` — встроен в Windows 11 и работает «из коробки»)
+4. Fallback на Python (`zipfile`, `tarfile`, `py7zr`)
 
-Если пользователь выбирает папку, обычные файлы вроде `.txt`, `.jpg`, `.docx` и любые другие неподходящие форматы автоматически пропускаются.
+> **Совет:** Для зашифрованных или сложных RAR5-архивов рекомендуется установить `7-Zip` или `WinRAR`.
 
-Режим распаковки может быть таким:
-- последовательный: безопаснее и легче для большинства компьютеров;
-- параллельный: быстрее для больших наборов архивов, но может сильно нагрузить процессор и диск.
+### Структура проекта
 
-### Поддержка RAR
+- [main.py](main.py): точка входа
+- [autozip/models.py](autozip/models.py): модели данных
+- [autozip/discovery.py](autozip/discovery.py): быстрый поиск архивов через `os.scandir()`
+- [autozip/backends.py](autozip/backends.py): движки распаковки, защита от Zip Slip и декодирование кириллицы
+- [autozip/engine.py](autozip/engine.py): `ExtractionEngine` с LPT-планировщиком и отменой
+- [autozip/settings.py](autozip/settings.py): сохранение настроек в `%APPDATA%\AutoZip\settings.json`
+- [autozip/core.py](autozip/core.py): совместимый фасад
+- [autozip/ui/](autozip/ui/): интерфейс в чёрно-неоновом стиле (`theme.py`, `widgets.py`, `win_dnd.py`, `app.py`)
+- [tests/](tests/): модульные тесты
+- [build_exe.ps1](build_exe.ps1): скрипт сборки `.exe`
 
-Для распаковки `RAR` нужен установленный `7-Zip`.
-
-Приложение ищет `7z.exe` в:
-- системной переменной `PATH`
-- `C:\Program Files\7-Zip\7z.exe`
-- `C:\Program Files\7-Zip\7zz.exe`
-- `C:\Program Files (x86)\7-Zip\7z.exe`
-- `C:\Program Files (x86)\7-Zip\7zz.exe`
-
-`ZIP` и `7Z` распаковываются напрямую через Python-зависимости.
-
-### Структура Проекта
-
-- [main.py](D:/JetBrains/PycharmProjects/autoZip/main.py): точка входа приложения
-- [autozip/core.py](D:/JetBrains/PycharmProjects/autoZip/autozip/core.py): логика поиска архивов и распаковки
-- [autozip/ui.py](D:/JetBrains/PycharmProjects/autoZip/autozip/ui.py): desktop-интерфейс на `tkinter`
-- [tests/test_core.py](D:/JetBrains/PycharmProjects/autoZip/tests/test_core.py): тесты ядра
-- [requirements.txt](D:/JetBrains/PycharmProjects/autoZip/requirements.txt): зависимости Python
-
-### Требования
-
-- Windows
-- Python `3.9+`
-- опционально: установленный `7-Zip` для распаковки `RAR`
-
-### Запуск Из Исходников
-
-Установка зависимостей:
+### Запуск из исходников
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-Запуск приложения:
-
-```powershell
 .\.venv\Scripts\python.exe main.py
 ```
 
-### Запуск Тестов
+### Запуск тестов
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
@@ -208,26 +147,9 @@ dist\autoZip.exe
 
 ### Сборка EXE
 
-Установка `PyInstaller`:
-
 ```powershell
-.\.venv\Scripts\python.exe -m pip install pyinstaller
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\build_exe.ps1
 ```
 
-Сборка одного Windows `.exe`:
-
-```powershell
-.\.venv\Scripts\pyinstaller.exe --onefile --windowed --name autoZip main.py
-```
-
-Готовый файл появится здесь:
-
-```text
-dist\autoZip.exe
-```
-
-### Примечания
-
-- Параллельная распаковка удобна, но может заметно увеличить нагрузку на процессор и диск.
-- Неподписанные `.exe` файлы могут вызывать предупреждения Windows SmartScreen на другом компьютере.
-- Самоподписанный сертификат бесплатен, но по умолчанию не будет считаться доверенным на чужом ПК.
+Готовый файл появится в `dist\autoZip.exe`.
